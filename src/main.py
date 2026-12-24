@@ -1,4 +1,3 @@
-
 import os
 import pyttsx3
 from openai import OpenAI
@@ -17,7 +16,7 @@ if not api_key:
 
 print("API KEY LOADED: True")
 
-# Groq connection
+# Groq connection``
 client = OpenAI(
     api_key=api_key,
     base_url="https://api.groq.com/openai/v1"

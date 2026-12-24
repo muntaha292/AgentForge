@@ -1,5 +1,6 @@
-
+from pypdf import PdfReader
 import os
+from ddgs import DDGS
 import streamlit as st
 from pathlib import Path
 from dotenv import load_dotenv
@@ -19,6 +20,22 @@ st.set_page_config(
 
 st.title("🤖 AgentForge AI")
 st.caption("Your personal AI assistant")
+st.markdown("""
+<style>
+.stApp {
+    background: linear-gradient(135deg, #080d1b, #111a2e);
+    color: white;
+}
+h1 {
+    color: #00e5ff !important;
+}
+.stButton button {
+    background: #00bcd4;
+    color: black;
+    border-radius: 10px;
+}
+</style>
+""", unsafe_allow_html=True)
 
 if not api_key:
     st.error("GROQ_API_KEY not found in src/.env")
@@ -73,7 +90,74 @@ for i, message in enumerate(st.session_state.messages):
                     st.success("Speaking completed!")
                 except Exception as e:
                     st.error(f"Voice Error: {e}")
+                    # PDF CHAT
+st.sidebar.title("📄 Chat with PDF")
 
+uploaded_pdf = st.sidebar.file_uploader(
+    "Upload your PDF",
+    type=["pdf"]
+)
+
+if uploaded_pdf:
+    try:
+        reader = PdfReader(uploaded_pdf)
+        pdf_text = ""
+
+        for page in reader.pages:
+            pdf_text += page.extract_text() or ""
+
+        st.session_state["pdf_text"] = pdf_text
+        st.sidebar.success("PDF uploaded successfully!")
+
+    except Exception as e:
+        st.sidebar.error(f"PDF Error: {e}")
+
+if st.session_state.get("pdf_text"):
+    pdf_question = st.text_input("Ask something about your PDF")
+
+    if st.button("Ask PDF"):
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Answer using this PDF content:\n" +
+                    st.session_state["pdf_text"][:12000]
+                },
+                {"role": "user", "content": pdf_question}
+            ]
+        )
+
+        st.write(response.choices[0].message.content)
+       # LIVE WEB SEARCH
+st.sidebar.title("🌐 Live Web Search")
+
+search_query = st.sidebar.text_input("What do you want to search?")
+
+if st.sidebar.button("Search Web"):
+    if search_query.strip():
+        try:
+            with st.spinner("Searching the web..."):
+                with DDGS() as ddgs:
+                    results = list(
+                        ddgs.text(search_query, max_results=5)
+                    )
+
+            if results:
+                st.subheader("🌐 Search Results")
+
+                for result in results:
+                    st.markdown(f"### {result.get('title', 'Result')}")
+                    st.write(result.get('body', ''))
+                    st.markdown(result.get('href', ''))
+                    st.divider()
+            else:
+                st.warning("No results found. Try another search.")
+
+        except Exception as e:
+            st.error(f"Search Error: {e}")
+    else:
+        st.warning("Enter a search query.")
 # Image Generator
 st.sidebar.title("🎨 Image Generator")
 
